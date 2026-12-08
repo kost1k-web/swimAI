@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SwimAI — ИИ-тренер по технике плавания по видео</title>
+  <style>
+    :root {
+      --bg: #07131f;
+      --panel: #0e2033;
+      --panel-2: #132940;
+      --border: rgba(125, 211, 252, 0.16);
+      --text: #e6f1fa;
+      --muted: #8fb0c9;
+      --accent: #0ea5e9;
+      --accent-2: #22d3ee;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #0f2942, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: rgba(14, 32, 51, 0.9);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #04121d;
+      font-weight: 800;
+    }
+
+    .api-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input, select, textarea, button {
+      font-family: inherit;
+      color: var(--text);
+    }
+
+    input[type="password"], input[type="text"], select, textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent-2);
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    button:hover {
+      border-color: var(--accent-2);
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #03131e;
+      font-weight: 700;
+      border: none;
+    }
+
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: var(--accent-2);
+    }
+
+    .dropzone {
+      border: 1.5px dashed rgba(56, 189, 248, 0.4);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+      background: rgba(7, 19, 31, 0.45);
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent-2);
+      background: rgba(14, 165, 233, 0.12);
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #040d16;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .stage video, .stage canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .controls input[type="range"] {
+      flex: 1;
+      min-width: 140px;
+    }
+
+    .frames-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .frame-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg);
+      cursor: pointer;
+    }
+
+    .frame-item img {
+      width: 100%;
+      height: 66px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .frame-item span {
+      display: block;
+      padding: 4px 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .full { grid-column: 1 / -1; }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      margin-top: 8px;
+    }
+
+    .report-box {
+      white-space: pre-wrap;
+      line-height: 1.5;
+      font-size: 0.92rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+
+    .alert-pain {
+      border-left: 4px solid var(--warn);
+      background: rgba(245, 158, 11, 0.12);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      margin-bottom: 10px;
+    }
+
+    .chat-log {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+
+    .msg {
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .msg.user {
+      background: rgba(14, 165, 233, 0.2);
+      align-self: flex-end;
+      max-width: 88%;
+    }
+
+    .msg.ai {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+      max-width: 94%;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.83rem;
+      cursor: pointer;
+    }
+
+    .muted { color: var(--muted); font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">SW</div>
+      <span>SwimAI — Разбор техники плавания</span>
+    </div>
+    <div class="api-bar">
+      <input id="apiKeyInput" type="password" placeholder="Gemini API key (опционально)" />
+      <button id="saveKeyBtn" type="button">Сохранить ключ</button>
+      <span id="modeBadge" class="muted">Режим: Локальный анализ</span>
+    </div>
+  </header>
+
+  <main>
+    <div>
+      <div class="card">
+        <h2>1. Видео и ключевые кадры</h2>
+        <div id="dropzone" class="dropzone">
+          Перетащите видео (.mp4, .mov, .webm) сюда или выберите файл ниже. Если видео нет — работает встроенное демо кроля.
+        </div>
+
+        <div class="stage">
+          <video id="videoEl" playsinline muted controls></video>
+          <canvas id="demoCanvas"></canvas>
+        </div>
+
+        <div class="controls">
+          <button id="playBtn" type="button">Пауза / Старт</button>
+          <input id="seekRange" type="range" min="0" max="100" value="0" step="0.1" />
+          <span id="timeLabel" class="muted">00:00 / 00:08</span>
+          <label class="muted" style="cursor:pointer;">
+            <input id="fileInput" type="file" accept="video/*" hidden />
+            <button id="pickFileBtn" type="button">Загрузить видео</button>
+          </label>
+          <button id="useDemoBtn" type="button">Демо кроля</button>
+          <button id="snapBtn" type="button">Снимок кадра</button>
+          <button id="extractBtn" type="button">Авто-кадры (6)</button>
+        </div>
+
+        <div id="framesGrid" class="frames-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Контекст тренировки</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="styleSelect">Стиль</label>
+            <select id="styleSelect">
+              <option value="Кроль (вольный стиль)">Кроль (вольный стиль)</option>
+              <option value="Брасс">Брасс</option>
+              <option value="На спине">На спине</option>
+              <option value="Баттерфляй">Баттерфляй</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="levelSelect">Уровень</label>
+            <select id="levelSelect">
+              <option value="Новичок">Новичок</option>
+              <option value="Любитель (уверенный)" selected>Любитель (уверенный)</option>
+              <option value="Продвинутый / триатлон">Продвинутый / триатлон</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="angleSelect">Ракурс съёмки</label>
+            <select id="angleSelect">
+              <option value="Сбоку у бортика">Сбоку у бортика</option>
+              <option value="Спереди / с торца дорожки">Спереди / с торца дорожки</option>
+              <option value="Сзади / сверху">Сзади / сверху</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="goalInput">Главный фокус или симптом</label>
+            <input id="goalInput" type="text" value="Проваливается локоть и сбивается дыхание" />
+          </div>
+          <div class="field full">
+            <label for="notesInput">Дополнительные заметки</label>
+            <textarea id="notesInput" rows="2" placeholder="Например: к 200 метрам начинает тянуть плечо, ноги тонут..."></textarea>
+          </div>
+        </div>
+        <label class="check-row">
+          <input id="painCheckbox" type="checkbox" />
+          <span>Есть боль или дискомфорт в плече, шее или пояснице</span>
+        </label>
+        <div style="margin-top:12px;">
+          <button id="analyzeBtn" class="primary" type="button">Запустить ИИ-разбор</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>3. Отчёт тренера</h2>
+        <div id="painAlert" class="alert-pain" style="display:none;">
+          Внимание: отмечен дискомфорт/боль. Снизьте объём и интенсивность, избегайте резких силовых упражнений и при сохранении боли обратитесь к врачу или профильному тренеру.
+        </div>
+        <div id="reportBox" class="report-box">Нажмите «Запустить ИИ-разбор», чтобы получить разбор техники, ошибки и подводящие упражнения.</div>
+      </div>
+
+      <div class="card">
+        <h2>4. Уточняющие вопросы тренеру</h2>
+        <div id="chatLog" class="chat-log"></div>
+        <div style="display:flex; gap:8px;">
+          <input id="chatInput" type="text" placeholder="Спросить про упражнение или фазу гребка..." style="flex:1;" />
+          <button id="sendChatBtn" type="button">Спросить</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>5. История разборов</h2>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "swim_ai_key_v1";
+    const HISTORY_KEY = "swim_ai_history_v1";
+
+    const state = {
+      usingDemo: true,
+      frames: [],
+      lastReport: "",
+      history: []
+    };
+
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const saveKeyBtn = document.getElementById("saveKeyBtn");
+    const modeBadge = document.getElementById("modeBadge");
+    const videoEl = document.getElementById("videoEl");
+    const demoCanvas = document.getElementById("demoCanvas");
+    const playBtn = document.getElementById("playBtn");
+    const seekRange = document.getElementById("seekRange");
+    const timeLabel = document.getElementById("timeLabel");
+    const fileInput = document.getElementById("fileInput");
+    const pickFileBtn = document.getElementById("pickFileBtn");
+    const useDemoBtn = document.getElementById("useDemoBtn");
+    const snapBtn = document.getElementById("snapBtn");
+    const extractBtn = document.getElementById("extractBtn");
+    const framesGrid = document.getElementById("framesGrid");
+    const dropzone = document.getElementById("dropzone");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const reportBox = document.getElementById("reportBox");
+    const painCheckbox = document.getElementById("painCheckbox");
+    const painAlert = document.getElementById("painAlert");
+    const chatLog = document.getElementById("chatLog");
+    const chatInput = document.getElementById("chatInput");
+    const sendChatBtn = document.getElementById("sendChatBtn");
+    const historyList = document.getElementById("historyList");
+
+    let demoTime = 0;
+    let demoPlaying = true;
+    const DEMO_DURATION = 8;
+
+    function updateModeBadge() {
+      const hasKey = Boolean(apiKeyInput.value.trim());
+      modeBadge.textContent = hasKey ? "Режим: Gemini 2.5 Flash" : "Режим: Локальный анализ";
+    }
+
+    function initKey() {
+      const saved = localStorage.getItem(STORAGE_KEY) || "";
+      apiKeyInput.value = saved;
+      updateModeBadge();
+    }
+
+    saveKeyBtn.addEventListener("click", () => {
+      localStorage.setItem(STORAGE_KEY, apiKeyInput.value.trim());
+      updateModeBadge();
+    });
+
+    apiKeyInput.addEventListener("input", updateModeBadge);
+
+    function formatSec(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function drawDemoFrame(t) {
+      const ctx = demoCanvas.getContext("2d");
+      demoCanvas.width = 640;
+      demoCanvas.height = 360;
+
+      ctx.fillStyle = "#061829";
+      ctx.fillRect(0, 0, 640, 360);
+
+      // Вода
+      ctx.fillStyle = "rgba(14, 165, 233, 0.24)";
+      ctx.fillRect(0, 145, 640, 215);
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let x = 0; x <= 640; x += 16) {
+        const y = 145 + Math.sin(x * 0.03 + t * 5) * 4;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Условный пловец сбоку
+      const bodyY = 152 + Math.sin(t * 3.2) * 5;
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+
+      // Корпус
+      ctx.beginPath();
+      ctx.moveTo(190, bodyY);
+      ctx.lineTo(430, bodyY + 14);
+      ctx.stroke();
+
+      // Голова
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.arc(165, bodyY - 4, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ноги (работа от бедра)
+      const kick = Math.sin(t * 9) * 14;
+      ctx.beginPath();
+      ctx.moveTo(430, bodyY + 14);
+      ctx.lineTo(525, bodyY + 18 + kick);
+      ctx.stroke();
+
+      // Рука (цикл гребка)
+      const phase = t * 4.2;
+      const elbowX = 250 + Math.cos(phase) * 70;
+      const elbowY = bodyY + Math.sin(phase) * 48;
+      ctx.strokeStyle = "#22d3ee";
+      ctx.beginPath();
+      ctx.moveTo(220, bodyY + 2);
+      ctx.lineTo(elbowX, elbowY);
+      ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "13px sans-serif";
+      ctx.fillText("Демо-сцена: кроль (вид сбоку) — проверка горизонтали и локтя", 16, 28);
+    }
+
+    function activateDemo() {
+      state.usingDemo = true;
+      videoEl.style.display = "none";
+      demoCanvas.style.display = "block";
+      demoPlaying = true;
+      drawDemoFrame(demoTime);
+      timeLabel.textContent = `${formatSec(demoTime)} / ${formatSec(DEMO_DURATION)}`;
+      seekRange.value = (demoTime / DEMO_DURATION) * 100;
+    }
+
+    function loadUserVideo(file) {
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      state.usingDemo = false;
+      demoCanvas.style.display = "none";
+      videoEl.style.display = "block";
+      videoEl.src = url;
+      videoEl.play().catch(() => {});
+    }
+
+    pickFileBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => loadUserVideo(e.target.files[0]));
+    useDemoBtn.addEventListener("click", activateDemo);
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files?.[0];
+      if (file && file.type.startsWith("video/")) loadUserVideo(file);
+    });
+
+    playBtn.addEventListener("click", () => {
+      if (state.usingDemo) {
+        demoPlaying = !demoPlaying;
+      } else if (videoEl.paused) {
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.pause();
+      }
+    });
+
+    seekRange.addEventListener("input", () => {
+      const ratio = Number(seekRange.value) / 100;
+      if (state.usingDemo) {
+        demoTime = ratio * DEMO_DURATION;
+        drawDemoFrame(demoTime);
+        timeLabel.textContent = `${formatSec(demoTime)} / ${formatSec(DEMO_DURATION)}`;
+      } else if (videoEl.duration) {
+        videoEl.currentTime = ratio * videoEl.duration;
+      }
+    });
+
+    videoEl.addEventListener("timeupdate", () => {
+      if (state.usingDemo || !videoEl.duration) return;
+      seekRange.value = (videoEl.currentTime / videoEl.duration) * 100;
+      timeLabel.textContent = `${formatSec(videoEl.currentTime)} / ${formatSec(videoEl.duration)}`;
+    });
+
+    function captureCurrentFrame(customTimeSec = null) {
+      const c = document.createElement("canvas");
+      c.width = 320;
+      c.height = 180;
+      const ctx = c.getContext("2d");
+
+      let sec = 0;
+      if (state.usingDemo) {
+        sec = customTimeSec ?? demoTime;
+        drawDemoFrame(sec);
+        ctx.drawImage(demoCanvas, 0, 0, 320, 180);
+      } else {
+        sec = customTimeSec ?? videoEl.currentTime ?? 0;
+        ctx.drawImage(videoEl, 0, 0, 320, 180);
+      }
+
+      const dataUrl = c.toDataURL("image/jpeg", 0.72);
+      state.frames.push({ sec, dataUrl });
+      if (state.frames.length > 6) state.frames.shift();
+      renderFrames();
+    }
+
+    function renderFrames() {
+      framesGrid.innerHTML = "";
+      state.frames.forEach((f) => {
+        const el = document.createElement("div");
+        el.className = "frame-item";
+        el.innerHTML = `<img src="${f.dataUrl}" alt="Кадр ${formatSec(f.sec)}" /><span>${formatSec(f.sec)}</span>`;
+        el.addEventListener("click", () => {
+          if (state.usingDemo) {
+            demoTime = f.sec;
+            demoPlaying = false;
+            drawDemoFrame(demoTime);
+            timeLabel.textContent = `${formatSec(demoTime)} / ${formatSec(DEMO_DURATION)}`;
+            seekRange.value = (demoTime / DEMO_DURATION) * 100;
+          } else if (videoEl.duration) {
+            videoEl.pause();
+            videoEl.currentTime = f.sec;
+          }
+        });
+        framesGrid.appendChild(el);
+      });
+    }
+
+    snapBtn.addEventListener("click", () => captureCurrentFrame());
+
+    extractBtn.addEventListener("click", async () => {
+      state.frames = [];
+      if (state.usingDemo) {
+        for (let i = 0; i < 6; i++) {
+          captureCurrentFrame((i / 5) * DEMO_DURATION);
+        }
+        return;
+      }
+      if (!videoEl.duration) return;
+      const wasPaused = videoEl.paused;
+      videoEl.pause();
+      for (let i = 0; i < 6; i++) {
+        const t = ((i + 0.5) / 6) * videoEl.duration;
+        videoEl.currentTime = t;
+        await new Promise((r) => videoEl.addEventListener("seeked", r, { once: true }));
+        captureCurrentFrame(t);
+      }
+      if (!wasPaused) videoEl.play().catch(() => {});
+    });
+
+    setInterval(() => {
+      if (state.usingDemo && demoPlaying) {
+        demoTime = (demoTime + 0.05) % DEMO_DURATION;
+        drawDemoFrame(demoTime);
+        timeLabel.textContent = `${formatSec(demoTime)} / ${formatSec(DEMO_DURATION)}`;
+        seekRange.value = (demoTime / DEMO_DURATION) * 100;
+      }
+    }, 50);
+
+    function buildLocalReport(ctx) {
+      return [
+        `Стиль: ${ctx.style} | Уровень: ${ctx.level} | Ракурс: ${ctx.angle}`,
+        `Ключевых кадров в разборе: ${state.frames.length}`,
+        ``,
+        `1. Что уже выглядит неплохо`,
+        `• При заданном фокусе («${ctx.goal}») базовая задача сформулирована чётко — это помогает не распыляться на мелкие правки сразу.`,
+        ``,
+        `2. Типичные точки роста (проверить по кадрам)`,
+        `• Положение локтя при захвате и проводке: следите, чтобы локоть оставался выше кисти и не «проваливался» вниз раньше времени.`,
+        `• Голова и горизонталь корпуса: при вдохе поворачивайте голову за счёт вращения корпуса, не поднимая подбородок вперёд, чтобы не опускались бёдра.`,
+        ``,
+        `3. Подводящие упражнения (дрели)`,
+        `• «Кулак» или пауза в захвате (3×50 м): помогает почувствовать предплечье и кисть на опоре о воду.`,
+        `• Плавание с доской или поплавком между бёдер (3×50 м): фокусировка на спокойном дыхании и ровном корпусе.`,
+        ``,
+        `4. Уточняющий вопрос`,
+        `• На каком отрезке дистанции техника начинает «сыпаться» чаще всего — на первых 25 м или ближе к концу серии?`
+      ].join("\n");
+    }
+
+    async function callGemini(promptText, includeFrames = true) {
+      const key = apiKeyInput.value.trim();
+      if (!key) return null;
+
+      const parts = [{ text: promptText }];
+      if (includeFrames && state.frames.length > 0) {
+        state.frames.slice(0, 4).forEach((f) => {
+          const base64 = f.dataUrl.split(",")[1];
+          if (base64) {
+            parts.push({ inlineData: { mimeType: "image/jpeg", data: base64 } });
+          }
+        });
+      }
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts }] })
+        }
+      );
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    }
+
+    function getContextData() {
+      return {
+        style: document.getElementById("styleSelect").value,
+        level: document.getElementById("levelSelect").value,
+        angle: document.getElementById("angleSelect").value,
+        goal: document.getElementById("goalInput").value.trim() || "Общая техника",
+        notes: document.getElementById("notesInput").value.trim(),
+        pain: painCheckbox.checked
+      };
+    }
+
+    painCheckbox.addEventListener("change", () => {
+      painAlert.style.display = painCheckbox.checked ? "block" : "none";
+    });
+
+    function saveHistoryItem(ctx, reportText) {
+      const item = {
+        id: Date.now(),
+        date: new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+        style: ctx.style,
+        goal: ctx.goal,
+        report: reportText
+      };
+      state.history.unshift(item);
+      state.history = state.history.slice(0, 12);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = "";
+      if (!state.history.length) {
+        historyList.innerHTML = `<div class="muted">Пока нет сохранённых разборов.</div>`;
+        return;
+      }
+      state.history.forEach((h) => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        div.innerHTML = `<span><strong>${h.style}</strong> · ${h.goal}</span><span class="muted">${h.date}</span>`;
+        div.addEventListener("click", () => {
+          state.lastReport = h.report;
+          reportBox.textContent = h.report;
+        });
+        historyList.appendChild(div);
+      });
+    }
+
+    analyzeBtn.addEventListener("click", async () => {
+      if (!state.frames.length) {
+        if (state.usingDemo) {
+          for (let i = 0; i < 4; i++) captureCurrentFrame((i / 3) * DEMO_DURATION);
+        } else {
+          captureCurrentFrame();
+        }
+      }
+
+      const ctx = getContextData();
+      painAlert.style.display = ctx.pain ? "block" : "none";
+      reportBox.textContent = "Анализирую кадры и контекст...";
+
+      const prompt = [
+        "Ты опытный и бережный тренер по плаванию. Проведи разбор техники по приложенным кадрам и контексту.",
+        `Стиль: ${ctx.style}. Уровень: ${ctx.level}. Ракурс: ${ctx.angle}.`,
+        `Главный фокус: ${ctx.goal}. Заметки: ${ctx.notes || "нет"}. Боль/дискомфорт: ${ctx.pain ? "да" : "нет"}.`,
+        "Отвечай на русском языке чётко и по делу: 1) что удаётся, 2) 2-3 главные ошибки с привязкой к фазам движения, 3) конкретные подводящие упражнения, 4) 1 короткий уточняющий вопрос."
+      ].join("\n");
+
+      try {
+        const aiText = await callGemini(prompt, true);
+        const finalReport = aiText || buildLocalReport(ctx);
+        state.lastReport = finalReport;
+        reportBox.textContent = finalReport;
+        saveHistoryItem(ctx, finalReport);
+      } catch (err) {
+        const fallback = buildLocalReport(ctx) + `\n\n(Примечание: запрос к Gemini не прошёл — ${err.message}, показан локальный разбор.)`;
+        state.lastReport = fallback;
+        reportBox.textContent = fallback;
+        saveHistoryItem(ctx, fallback);
+      }
+    });
+
+    function appendChat(role, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    sendChatBtn.addEventListener("click", async () => {
+      const q = chatInput.value.trim();
+      if (!q) return;
+      chatInput.value = "";
+      appendChat("user", q);
+
+      const prompt = [
+        "Ты тренер по плаванию. Ответь кратко и практически на вопрос пловца с учётом текущего разбора.",
+        `Текущий разбор:\n${state.lastReport || "Разбор ещё не проводился."}`,
+        `Вопрос пловца: ${q}`
+      ].join("\n\n");
+
+      try {
+        const ans = await callGemini(prompt, false);
+        appendChat(
+          "ai",
+          ans ||
+            "Чтобы закрепить навык, делайте упражнение короткими отрезками по 25–50 м с отдыхом 20–30 сек и следите за качеством каждого гребка, а не за скоростью."
+        );
+      } catch {
+        appendChat(
+          "ai",
+          "Сделайте 3×50 м с акцентом на плавный вход руки и спокойный выдох в воду; если появится дискомфорт — сразу остановитесь."
+        );
+      }
+    });
+
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendChatBtn.click();
+    });
+
+    // Инициализация
+    initKey();
+    try {
+      state.history = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    } catch {
+      state.history = [];
+    }
+    renderHistory();
+    activateDemo();
+  </script>
+</body>
+</html>
